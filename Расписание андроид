@@ -5,13 +5,10 @@ import "android.widget.*"
 import "android.view.*"
 import "android.graphics.*"
 import "android.graphics.drawable.*"
+import "android.text.TextUtils"
 
--- ==========================================
--- ВАШЕ РАСПИСАНИЕ С КАБИНЕТАМИ (2 - Пн ... 6 - Пт в Lua)
--- В os.date("*t").wday: 1 = Вс, 2 = Пн, 3 = Вт, 4 = Ср, 5 = Чт, 6 = Пт, 7 = Сб
--- ==========================================
 local SCHEDULE = {
-  [2] = { -- Понедельник
+  [2] = {
     { name = "Алгебра", start = "08:30", finish = "09:10", room = "каб. 22", icon = "📐" },
     { name = "ОБиЗР", start = "09:30", finish = "10:10", room = "каб. 23", icon = "🛡️" },
     { name = "Физкультура", start = "10:30", finish = "11:10", room = "спортзал", icon = "🏃" },
@@ -20,7 +17,7 @@ local SCHEDULE = {
     { name = "Химия", start = "13:30", finish = "14:10", room = "каб. 29", icon = "🧪" },
     { name = "Вероятность", start = "14:20", finish = "15:00", room = "каб. 22", icon = "📊" }
   },
-  [3] = { -- Вторник
+  [3] = {
     { name = "Алгебра", start = "08:30", finish = "09:10", room = "каб. 22", icon = "📐" },
     { name = "Биология", start = "09:30", finish = "10:10", room = "каб. 14", icon = "🧬" },
     { name = "История", start = "10:30", finish = "11:10", room = "каб. 35", icon = "🏛️" },
@@ -29,7 +26,7 @@ local SCHEDULE = {
     { name = "Физкультура", start = "13:30", finish = "14:10", room = "спортзал", icon = "🏃" },
     { name = "Труд", start = "14:20", finish = "15:00", room = "каб. 26", icon = "🛠️" }
   },
-  [4] = { -- Среда
+  [4] = {
     { name = "Физика", start = "08:30", finish = "09:10", room = "каб. 28", icon = "⚛️" },
     { name = "Русский", start = "09:30", finish = "10:10", room = "каб. 38", icon = "✍️" },
     { name = "Геометрия", start = "10:30", finish = "11:10", room = "каб. 22", icon = "📏" },
@@ -37,7 +34,7 @@ local SCHEDULE = {
     { name = "Музыка", start = "12:30", finish = "13:10", room = "каб. 32", icon = "🎵" },
     { name = "Английский", start = "13:30", finish = "14:10", room = "каб. 34", icon = "🇬🇧" }
   },
-  [5] = { -- Четверг
+  [5] = {
     { name = "Русский", start = "08:30", finish = "09:10", room = "каб. 38", icon = "✍️" },
     { name = "Биология", start = "09:30", finish = "10:10", room = "каб. 14", icon = "🧬" },
     { name = "География", start = "11:30", finish = "12:10", room = "каб. 20", icon = "🌍" },
@@ -45,7 +42,7 @@ local SCHEDULE = {
     { name = "Литература", start = "13:30", finish = "14:10", room = "каб. 38", icon = "📚" },
     { name = "Информ. / Англ.", start = "14:20", finish = "15:00", room = "каб. 27 / 34", icon = "💻" }
   },
-  [6] = { -- Пятница
+  [6] = {
     { name = "Русский", start = "08:30", finish = "09:10", room = "каб. 38", icon = "✍️" },
     { name = "История", start = "09:30", finish = "10:10", room = "каб. 35", icon = "🏛️" },
     { name = "Геометрия", start = "10:30", finish = "11:10", room = "каб. 22", icon = "📏" },
@@ -55,9 +52,6 @@ local SCHEDULE = {
   }
 }
 
--- ==========================================
--- ЛОГИКА РАСЧЁТА УРОКОВ
--- ==========================================
 local function toMinutes(t)
   local h, m = t:match("(%d+):(%d+)")
   return tonumber(h) * 60 + tonumber(m)
@@ -67,29 +61,15 @@ local function getScheduleData()
   local now = os.date("*t")
   local wday = now.wday
   local curMins = now.hour * 60 + now.min
-
-  local targetDay = wday
-  local dayLabel = "Сегодня"
-  local mainLesson = nil
-  local nextList = {}
-  local isNow = false
-  local currentIdx = 1
+  local targetDay, dayLabel, mainLesson, nextList, isNow, currentIdx = wday, "Сегодня", nil, {}, false, 1
 
   if SCHEDULE[wday] then
     local lessons = SCHEDULE[wday]
     for i, lesson in ipairs(lessons) do
-      local sM = toMinutes(lesson.start)
-      local eM = toMinutes(lesson.finish)
-      if curMins >= sM and curMins <= eM then
-        isNow = true
-        mainLesson = lesson
-        currentIdx = i
-        for j = i + 1, #lessons do table.insert(nextList, lessons[j]) end
-        break
-      elseif curMins < sM then
-        isNow = false
-        mainLesson = lesson
-        currentIdx = i
+      local sM, eM = toMinutes(lesson.start), toMinutes(lesson.finish)
+      if curMins <= eM then
+        isNow = (curMins >= sM)
+        mainLesson, currentIdx = lesson, i
         for j = i + 1, #lessons do table.insert(nextList, lessons[j]) end
         break
       end
@@ -97,183 +77,132 @@ local function getScheduleData()
   end
 
   if not mainLesson then
-    if wday >= 2 and wday <= 5 then
-      targetDay = wday + 1
-      dayLabel = "Завтра"
-    else
-      targetDay = 2
-      dayLabel = "Понедельник"
-    end
+    targetDay = (wday >= 2 and wday <= 5) and (wday + 1) or 2
+    dayLabel = (wday >= 2 and wday <= 5) and "Завтра" or "Понедельник"
     local lessons = SCHEDULE[targetDay]
-    mainLesson = lessons[1]
-    currentIdx = 1
+    mainLesson, currentIdx = lessons[1], 1
     for j = 2, #lessons do table.insert(nextList, lessons[j]) end
   end
 
   return {
     header = isNow and "ТЕКУЩИЙ УРОК" or "СЛЕДУЮЩИЙ УРОК",
-    main = mainLesson,
-    nextList = nextList,
-    dayLabel = dayLabel,
-    total = #SCHEDULE[targetDay],
-    idx = currentIdx
+    main = mainLesson, nextList = nextList, dayLabel = dayLabel,
+    total = #SCHEDULE[targetDay], idx = currentIdx
   }
 end
 
--- ==========================================
--- ОТРИСОВКА ИНТЕРФЕЙСА
--- ==========================================
-local function makeRoundBg(colorHex, radiusDp)
-  local gd = GradientDrawable()
-  gd.setColor(Color.parseColor(colorHex))
-  gd.setCornerRadius(radiusDp * 3)
-  return gd
+local data = getScheduleData()
+
+local lines = {
+  data.header, data.main.name, data.main.room,
+  data.main.start .. " – " .. data.main.finish, data.dayLabel,
+  data.nextList[1] and (data.nextList[1].icon .. " " .. data.nextList[1].name) or "Больше уроков нет",
+  data.nextList[1] and (data.nextList[1].start .. " · " .. data.nextList[1].room) or "",
+  data.nextList[2] and (data.nextList[2].icon .. " " .. data.nextList[2].name) or "",
+  data.nextList[2] and (data.nextList[2].start .. " · " .. data.nextList[2].room) or "",
+  data.nextList[3] and (data.nextList[3].icon .. " " .. data.nextList[3].name) or "",
+  data.nextList[3] and (data.nextList[3].start .. " · " .. data.nextList[3].room) or ""
+}
+
+local f = io.open("/sdcard/schedule.txt", "w")
+if f then
+  f:write(table.concat(lines, "\n"))
+  f:close()
+  Toast.makeText(activity, "Файл расписания обновлён!", Toast.LENGTH_SHORT).show()
+else
+  Toast.makeText(activity, "Нет доступа к памяти! Выдайте разрешение LuaDroid", Toast.LENGTH_LONG).show()
 end
 
-local data = getScheduleData()
+local density = activity.getResources().getDisplayMetrics().density
+local function dp(val) return math.floor(val * density + 0.5) end
+local function makeBg(hex, rad)
+  local gd = GradientDrawable()
+  gd.setColor(Color.parseColor(hex))
+  gd.setCornerRadius(dp(rad))
+  return gd
+end
+local function addTxt(parent, str, sz, hex, bold, padB)
+  local tv = TextView(activity)
+  tv.setText(str)
+  tv.setTextSize(sz)
+  tv.setTextColor(Color.parseColor(hex))
+  if bold then tv.getPaint().setFakeBoldText(true) end
+  if padB then tv.setPadding(0, 0, 0, dp(padB)) end
+  tv.setSingleLine(true)
+  tv.setEllipsize(TextUtils.TruncateAt.END)
+  parent.addView(tv)
+  return tv
+end
 
 activity.setTheme(android.R.style.Theme_Material_NoActionBar)
 local root = LinearLayout(activity)
 root.setOrientation(LinearLayout.VERTICAL)
 root.setGravity(Gravity.CENTER)
 root.setBackgroundColor(Color.parseColor("#12161D"))
-root.setPadding(40, 40, 40, 40)
+root.setPadding(dp(12), dp(12), dp(12), dp(12))
 
--- Основная карточка виджета
 local card = LinearLayout(activity)
 card.setOrientation(LinearLayout.HORIZONTAL)
-card.setBackgroundDrawable(makeRoundBg("#242E3D", 22))
-card.setPadding(45, 45, 45, 45)
+card.setBackgroundDrawable(makeBg("#242E3D", 18))
+card.setPadding(dp(14), dp(14), dp(14), dp(14))
 card.setLayoutParams(LinearLayout.LayoutParams(-1, -2))
 
--- Левая колонка
 local leftCol = LinearLayout(activity)
 leftCol.setOrientation(LinearLayout.VERTICAL)
-local leftParams = LinearLayout.LayoutParams(0, -2, 1.15)
-leftCol.setLayoutParams(leftParams)
+local lp = LinearLayout.LayoutParams(0, -2, 1.15)
+lp.setMargins(0, 0, dp(10), 0)
+leftCol.setLayoutParams(lp)
 
-local lblHeader = TextView(activity)
-lblHeader.setText(data.header)
-lblHeader.setTextColor(Color.parseColor("#9BA6B5"))
-lblHeader.setTextSize(11)
-leftCol.addView(lblHeader)
+addTxt(leftCol, data.header, 10, "#9BA6B5", false, 8)
 
 local titleRow = LinearLayout(activity)
 titleRow.setOrientation(LinearLayout.HORIZONTAL)
 titleRow.setGravity(Gravity.CENTER_VERTICAL)
-titleRow.setPadding(0, 20, 0, 25)
+titleRow.setPadding(0, 0, 0, dp(10))
 
 local iconBox = TextView(activity)
 iconBox.setText(data.main.icon)
-iconBox.setTextSize(20)
+iconBox.setTextSize(18)
 iconBox.setGravity(Gravity.CENTER)
-iconBox.setBackgroundDrawable(makeRoundBg("#384457", 10))
-iconBox.setLayoutParams(LinearLayout.LayoutParams(105, 105))
+iconBox.setBackgroundDrawable(makeBg("#384457", 8))
+iconBox.setLayoutParams(LinearLayout.LayoutParams(dp(36), dp(36)))
 titleRow.addView(iconBox)
 
 local nameBox = LinearLayout(activity)
 nameBox.setOrientation(LinearLayout.VERTICAL)
-nameBox.setPadding(25, 0, 0, 0)
-
-local lblName = TextView(activity)
-lblName.setText(data.main.name)
-lblName.setTextColor(Color.WHITE)
-lblName.setTextSize(16)
-lblName.getPaint().setFakeBoldText(true)
-nameBox.addView(lblName)
-
-local lblRoom = TextView(activity)
-lblRoom.setText(data.main.room)
-lblRoom.setTextColor(Color.parseColor("#9BA6B5"))
-lblRoom.setTextSize(12)
-nameBox.addView(lblRoom)
-
+nameBox.setPadding(dp(8), 0, 0, 0)
+nameBox.setLayoutParams(LinearLayout.LayoutParams(0, -2, 1))
+addTxt(nameBox, data.main.name, 14, "#FFFFFF", true, 0)
+addTxt(nameBox, data.main.room, 11, "#9BA6B5", false, 0)
 titleRow.addView(nameBox)
 leftCol.addView(titleRow)
 
-local lblTime = TextView(activity)
-lblTime.setText(data.main.start .. " – " .. data.main.finish)
-lblTime.setTextColor(Color.WHITE)
-lblTime.setTextSize(23)
-lblTime.getPaint().setFakeBoldText(true)
-leftCol.addView(lblTime)
+addTxt(leftCol, data.main.start .. " – " .. data.main.finish, 18, "#FFFFFF", true, 2)
+addTxt(leftCol, data.dayLabel, 11, "#B0BAC7", false, 8)
 
-local lblDay = TextView(activity)
-lblDay.setText(data.dayLabel)
-lblDay.setTextColor(Color.parseColor("#B0BAC7"))
-lblDay.setTextSize(13)
-lblDay.setPadding(0, 4, 0, 20)
-leftCol.addView(lblDay)
-
--- Индикатор точек
-local dotsStr = ""
-for i = 1, data.total do
-  dotsStr = dotsStr .. (i == data.idx and "● " or "○ ")
-end
-local lblDots = TextView(activity)
-lblDots.setText(dotsStr)
-lblDots.setTextColor(Color.parseColor("#D0D7E2"))
-lblDots.setTextSize(10)
-leftCol.addView(lblDots)
-
+local dots = ""
+for i = 1, data.total do dots = dots .. (i == data.idx and "● " or "○ ") end
+addTxt(leftCol, dots, 9, "#D0D7E2", false, 0)
 card.addView(leftCol)
 
--- Правая колонка (блок ДАЛЬШЕ)
 local rightCol = LinearLayout(activity)
 rightCol.setOrientation(LinearLayout.VERTICAL)
-rightCol.setBackgroundDrawable(makeRoundBg("#2E3A4C", 16))
-rightCol.setPadding(30, 28, 30, 28)
-local rightParams = LinearLayout.LayoutParams(0, -1, 1)
-rightCol.setLayoutParams(rightParams)
+rightCol.setBackgroundDrawable(makeBg("#2E3A4C", 14))
+rightCol.setPadding(dp(10), dp(10), dp(10), dp(10))
+rightCol.setLayoutParams(LinearLayout.LayoutParams(0, -1, 1))
 
-local lblNext = TextView(activity)
-lblNext.setText("ДАЛЬШЕ")
-lblNext.setTextColor(Color.parseColor("#9BA6B5"))
-lblNext.setTextSize(10)
-lblNext.setPadding(0, 0, 0, 12)
-rightCol.addView(lblNext)
+addTxt(rightCol, "ДАЛЬШЕ", 9, "#9BA6B5", false, 6)
 
 if #data.nextList == 0 then
-  local lblEmpty = TextView(activity)
-  lblEmpty.setText("Больше уроков нет 🎉")
-  lblEmpty.setTextColor(Color.WHITE)
-  lblEmpty.setTextSize(12)
-  rightCol.addView(lblEmpty)
+  addTxt(rightCol, "Больше уроков нет", 11, "#FFFFFF", false, 0)
 else
-  local limit = math.min(3, #data.nextList)
-  for i = 1, limit do
+  for i = 1, math.min(3, #data.nextList) do
     local item = data.nextList[i]
-    local itemTitle = TextView(activity)
-    itemTitle.setText(item.icon .. " " .. item.name)
-    itemTitle.setTextColor(Color.WHITE)
-    itemTitle.setTextSize(12)
-    itemTitle.getPaint().setFakeBoldText(true)
-    rightCol.addView(itemTitle)
-
-    local itemSub = TextView(activity)
-    itemSub.setText(item.start .. " · " .. item.room)
-    itemSub.setTextColor(Color.parseColor("#9BA6B5"))
-    itemSub.setTextSize(10)
-    itemSub.setPadding(0, 0, 0, 14)
-    rightCol.addView(itemSub)
+    addTxt(rightCol, item.icon .. " " .. item.name, 11, "#FFFFFF", true, 0)
+    addTxt(rightCol, item.start .. " · " .. item.room, 9, "#9BA6B5", false, 6)
   end
 end
 
 card.addView(rightCol)
 root.addView(card)
 activity.setContentView(root)
-import "android.content.Intent"
-
-local function sendToKwgt(varName, varValue)
-  local intent = Intent("org.kustom.action.SEND_VAR")
-  intent.putExtra("org.kustom.action.EXT_NAME", "lua_schedule")
-  intent.putExtra("org.kustom.action.VAR_NAME", varName)
-  intent.putExtra("org.kustom.action.VAR_VALUE", tostring(varValue))
-  activity.sendBroadcast(intent)
-end
-
-sendToKwgt("header", data.header)
-sendToKwgt("name", data.main.name)
-sendToKwgt("room", data.main.room)
-sendToKwgt("time", data.main.start .. " – " .. data.main.finish)
-sendToKwgt("day", data.dayLabel)
