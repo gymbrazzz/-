@@ -104,7 +104,7 @@ local lines = {
   data.nextList[3] and (data.nextList[3].start .. " · " .. data.nextList[3].room) or ""
 }
 
-local f = io.open("/sdcard/schedule.txt", "w")
+local f = io.open("/sdcard/Documents/schedule.txt", "w")
 if f then
   f:write(table.concat(lines, "\n"))
   f:close()
