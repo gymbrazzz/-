@@ -1,0 +1,233 @@
+// ==========================================
+// ВАШЕ РАСПИСАНИЕ С КАБИНЕТАМИ (1 - Пн, 5 - Пт)
+// ==========================================
+const SCHEDULE = {
+  1: [ // Понедельник
+    { name: "Алгебра", start: "08:30", end: "09:10", room: "каб. 22", icon: "📐" },
+    { name: "ОБиЗР", start: "09:30", end: "10:10", room: "каб. 23", icon: "🛡️" },
+    { name: "Физкультура", start: "10:30", end: "11:10", room: "спортзал", icon: "🏃" },
+    { name: "История", start: "11:30", end: "12:10", room: "каб. 35", icon: "🏛️" },
+    { name: "Разг. о важном", start: "12:30", end: "13:10", room: "каб. 33", icon: "💬" },
+    { name: "Химия", start: "13:30", end: "14:10", room: "каб. 29", icon: "🧪" },
+    { name: "Вероятность", start: "14:20", end: "15:00", room: "каб. 22", icon: "📊" }
+  ],
+  2: [ // Вторник
+    { name: "Алгебра", start: "08:30", end: "09:10", room: "каб. 22", icon: "📐" },
+    { name: "Биология", start: "09:30", end: "10:10", room: "каб. 14", icon: "🧬" },
+    { name: "История", start: "10:30", end: "11:10", room: "каб. 35", icon: "🏛️" },
+    { name: "Английский", start: "11:30", end: "12:10", room: "каб. 34", icon: "🇬🇧" },
+    { name: "Литература", start: "12:30", end: "13:10", room: "каб. 38", icon: "📚" },
+    { name: "Физкультура", start: "13:30", end: "14:10", room: "спортзал", icon: "🏃" },
+    { name: "Труд", start: "14:20", end: "15:00", room: "каб. 26", icon: "🛠️" }
+  ],
+  3: [ // Среда
+    { name: "Физика", start: "08:30", end: "09:10", room: "каб. 28", icon: "⚛️" },
+    { name: "Русский", start: "09:30", end: "10:10", room: "каб. 38", icon: "✍️" },
+    { name: "Геометрия", start: "10:30", end: "11:10", room: "каб. 22", icon: "📏" },
+    { name: "Алгебра", start: "11:30", end: "12:10", room: "каб. 22", icon: "📐" },
+    { name: "Музыка", start: "12:30", end: "13:10", room: "каб. 32", icon: "🎵" },
+    { name: "Английский", start: "13:30", end: "14:10", room: "каб. 34", icon: "🇬🇧" }
+  ],
+  4: [ // Четверг
+    { name: "Русский", start: "08:30", end: "09:10", room: "каб. 38", icon: "✍️" },
+    { name: "Биология", start: "09:30", end: "10:10", room: "каб. 14", icon: "🧬" },
+    { name: "География", start: "11:30", end: "12:10", room: "каб. 20", icon: "🌍" },
+    { name: "Алгебра", start: "12:30", end: "13:10", room: "каб. 22", icon: "📐" },
+    { name: "Литература", start: "13:30", end: "14:10", room: "каб. 38", icon: "📚" },
+    { name: "Информ. / Англ.", start: "14:20", end: "15:00", room: "каб. 27 / 34", icon: "💻" }
+  ],
+  5: [ // Пятница
+    { name: "Русский", start: "08:30", end: "09:10", room: "каб. 38", icon: "✍️" },
+    { name: "История", start: "09:30", end: "10:10", room: "каб. 35", icon: "🏛️" },
+    { name: "Геометрия", start: "10:30", end: "11:10", room: "каб. 22", icon: "📏" },
+    { name: "Физика", start: "11:30", end: "12:10", room: "каб. 28", icon: "⚛️" },
+    { name: "Химия", start: "12:30", end: "13:10", room: "каб. 29", icon: "🧪" },
+    { name: "География", start: "13:30", end: "14:10", room: "каб. 20", icon: "🌍" }
+  ]
+};
+
+// ==========================================
+// ЛОГИКА ОПРЕДЕЛЕНИЯ УРОКОВ
+// ==========================================
+function timeToMinutes(timeStr) {
+  const parts = timeStr.split(":").map(Number);
+  return parts[0] * 60 + parts[1];
+}
+
+function getScheduleData() {
+  const now = new Date();
+  let day = now.getDay();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+
+  let targetDay = day;
+  let dayLabel = "Сегодня";
+  let currentLesson = null;
+  let upcomingLessons = [];
+  let isLessonNow = false;
+
+  if (SCHEDULE[day]) {
+    const lessons = SCHEDULE[day];
+    for (let i = 0; i < lessons.length; i++) {
+      const startM = timeToMinutes(lessons[i].start);
+      const endM = timeToMinutes(lessons[i].end);
+
+      if (currentMins >= startM && currentMins <= endM) {
+        isLessonNow = true;
+        currentLesson = lessons[i];
+        upcomingLessons = lessons.slice(i + 1);
+        break;
+      } else if (currentMins < startM) {
+        isLessonNow = false;
+        currentLesson = lessons[i];
+        upcomingLessons = lessons.slice(i + 1);
+        break;
+      }
+    }
+  }
+
+  if (!currentLesson) {
+    if (day >= 1 && day <= 4) {
+      targetDay = day + 1;
+      dayLabel = "Завтра";
+    } else {
+      targetDay = 1;
+      dayLabel = "Понедельник";
+    }
+    const nextLessons = SCHEDULE[targetDay];
+    currentLesson = nextLessons[0];
+    upcomingLessons = nextLessons.slice(1);
+  }
+
+  return {
+    headerText: isLessonNow ? "ТЕКУЩИЙ УРОК" : "СЛЕДУЮЩИЙ УРОК",
+    mainLesson: currentLesson,
+    nextList: upcomingLessons.slice(0, 3),
+    dayLabel: dayLabel,
+    totalLessons: SCHEDULE[targetDay].length,
+    currentIndex: SCHEDULE[targetDay].indexOf(currentLesson)
+  };
+}
+
+// ==========================================
+// ОТРИСОВКА ВИДЖЕТА
+// ==========================================
+function createWidget() {
+  const data = getScheduleData();
+  const widget = new ListWidget();
+
+  const bgGradient = new LinearGradient();
+  bgGradient.locations = new Array(0, 1);
+  bgGradient.colors = new Array(new Color("#2c3849"), new Color("#1d2530"));
+  widget.backgroundGradient = bgGradient;
+  widget.setPadding(14, 16, 14, 16);
+
+  const mainStack = widget.addStack();
+  mainStack.layoutHorizontally();
+  mainStack.centerAlignContent();
+
+  // --- ЛЕВАЯ КОЛОНКА ---
+  const leftStack = mainStack.addStack();
+  leftStack.layoutVertically();
+  leftStack.size = new Size(165, 0);
+
+  const header = leftStack.addText(data.headerText);
+  header.font = Font.semiboldSystemFont(10);
+  header.textColor = new Color("#9ba6b5");
+  leftStack.addSpacer(8);
+
+  const titleRow = leftStack.addStack();
+  titleRow.layoutHorizontally();
+  titleRow.centerAlignContent();
+
+  const iconBox = titleRow.addStack();
+  iconBox.size = new Size(34, 34);
+  iconBox.cornerRadius = 8;
+  iconBox.backgroundColor = new Color("#ffffff", 0.12);
+  iconBox.centerAlignContent();
+  const iconTxt = iconBox.addText(data.mainLesson.icon);
+  iconTxt.font = Font.systemFont(18);
+
+  titleRow.addSpacer(8);
+
+  const nameCol = titleRow.addStack();
+  nameCol.layoutVertically();
+  const lessonTitle = nameCol.addText(data.mainLesson.name);
+  lessonTitle.font = Font.boldSystemFont(14);
+  lessonTitle.textColor = Color.white();
+  lessonTitle.lineLimit = 1;
+
+  const roomTxt = nameCol.addText(data.mainLesson.room);
+  roomTxt.font = Font.systemFont(10);
+  roomTxt.textColor = new Color("#9ba6b5");
+
+  leftStack.addSpacer(10);
+
+  const timeTxt = leftStack.addText(`${data.mainLesson.start} – ${data.mainLesson.end}`);
+  timeTxt.font = Font.boldSystemFont(21);
+  timeTxt.textColor = Color.white();
+
+  const dayTxt = leftStack.addText(data.dayLabel);
+  dayTxt.font = Font.mediumSystemFont(12);
+  dayTxt.textColor = new Color("#b0bac7");
+
+  leftStack.addSpacer(8);
+
+  const dotsRow = leftStack.addStack();
+  dotsRow.layoutHorizontally();
+  for (let i = 0; i < data.totalLessons; i++) {
+    const dot = dotsRow.addText("●");
+    dot.font = Font.systemFont(7);
+    dot.textColor = i === data.currentIndex ? Color.white() : new Color("#ffffff", 0.25);
+    if (i < data.totalLessons - 1) dotsRow.addSpacer(4);
+  }
+
+  mainStack.addSpacer(8);
+
+  // --- ПРАВАЯ КОЛОНКА ---
+  const rightStack = mainStack.addStack();
+  rightStack.layoutVertically();
+  rightStack.backgroundColor = new Color("#ffffff", 0.08);
+  rightStack.cornerRadius = 12;
+  rightStack.setPadding(10, 10, 10, 10);
+
+  const nextHeader = rightStack.addText("ДАЛЬШЕ");
+  nextHeader.font = Font.semiboldSystemFont(9);
+  nextHeader.textColor = new Color("#9ba6b5");
+  rightStack.addSpacer(5);
+
+  if (data.nextList.length === 0) {
+    const emptyTxt = rightStack.addText("Больше уроков нет 🎉");
+    emptyTxt.font = Font.systemFont(11);
+    emptyTxt.textColor = new Color("#d0d7e2");
+  } else {
+    for (let i = 0; i < data.nextList.length; i++) {
+      const item = data.nextList[i];
+      
+      const itemTitle = rightStack.addText(`${item.icon} ${item.name}`);
+      itemTitle.font = Font.semiboldSystemFont(11);
+      itemTitle.textColor = Color.white();
+      itemTitle.lineLimit = 1;
+
+      const itemSub = rightStack.addText(`${item.start} · ${item.room}`);
+      itemSub.font = Font.systemFont(9);
+      itemSub.textColor = new Color("#9ba6b5");
+      itemSub.lineLimit = 1;
+
+      if (i < data.nextList.length - 1) {
+        rightStack.addSpacer(5);
+      }
+    }
+  }
+
+  widget.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
+  return widget;
+}
+
+const widget = createWidget();
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else {
+  widget.presentMedium();
+}
+Script.complete();
+
