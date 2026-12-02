@@ -1,0 +1,279 @@
+require "import"
+import "android.app.*"
+import "android.os.*"
+import "android.widget.*"
+import "android.view.*"
+import "android.graphics.*"
+import "android.graphics.drawable.*"
+
+-- ==========================================
+-- ВАШЕ РАСПИСАНИЕ С КАБИНЕТАМИ (2 - Пн ... 6 - Пт в Lua)
+-- В os.date("*t").wday: 1 = Вс, 2 = Пн, 3 = Вт, 4 = Ср, 5 = Чт, 6 = Пт, 7 = Сб
+-- ==========================================
+local SCHEDULE = {
+  [2] = { -- Понедельник
+    { name = "Алгебра", start = "08:30", finish = "09:10", room = "каб. 22", icon = "📐" },
+    { name = "ОБиЗР", start = "09:30", finish = "10:10", room = "каб. 23", icon = "🛡️" },
+    { name = "Физкультура", start = "10:30", finish = "11:10", room = "спортзал", icon = "🏃" },
+    { name = "История", start = "11:30", finish = "12:10", room = "каб. 35", icon = "🏛️" },
+    { name = "Разг. о важном", start = "12:30", finish = "13:10", room = "каб. 33", icon = "💬" },
+    { name = "Химия", start = "13:30", finish = "14:10", room = "каб. 29", icon = "🧪" },
+    { name = "Вероятность", start = "14:20", finish = "15:00", room = "каб. 22", icon = "📊" }
+  },
+  [3] = { -- Вторник
+    { name = "Алгебра", start = "08:30", finish = "09:10", room = "каб. 22", icon = "📐" },
+    { name = "Биология", start = "09:30", finish = "10:10", room = "каб. 14", icon = "🧬" },
+    { name = "История", start = "10:30", finish = "11:10", room = "каб. 35", icon = "🏛️" },
+    { name = "Английский", start = "11:30", finish = "12:10", room = "каб. 34", icon = "🇬🇧" },
+    { name = "Литература", start = "12:30", finish = "13:10", room = "каб. 38", icon = "📚" },
+    { name = "Физкультура", start = "13:30", finish = "14:10", room = "спортзал", icon = "🏃" },
+    { name = "Труд", start = "14:20", finish = "15:00", room = "каб. 26", icon = "🛠️" }
+  },
+  [4] = { -- Среда
+    { name = "Физика", start = "08:30", finish = "09:10", room = "каб. 28", icon = "⚛️" },
+    { name = "Русский", start = "09:30", finish = "10:10", room = "каб. 38", icon = "✍️" },
+    { name = "Геометрия", start = "10:30", finish = "11:10", room = "каб. 22", icon = "📏" },
+    { name = "Алгебра", start = "11:30", finish = "12:10", room = "каб. 22", icon = "📐" },
+    { name = "Музыка", start = "12:30", finish = "13:10", room = "каб. 32", icon = "🎵" },
+    { name = "Английский", start = "13:30", finish = "14:10", room = "каб. 34", icon = "🇬🇧" }
+  },
+  [5] = { -- Четверг
+    { name = "Русский", start = "08:30", finish = "09:10", room = "каб. 38", icon = "✍️" },
+    { name = "Биология", start = "09:30", finish = "10:10", room = "каб. 14", icon = "🧬" },
+    { name = "География", start = "11:30", finish = "12:10", room = "каб. 20", icon = "🌍" },
+    { name = "Алгебра", start = "12:30", finish = "13:10", room = "каб. 22", icon = "📐" },
+    { name = "Литература", start = "13:30", finish = "14:10", room = "каб. 38", icon = "📚" },
+    { name = "Информ. / Англ.", start = "14:20", finish = "15:00", room = "каб. 27 / 34", icon = "💻" }
+  },
+  [6] = { -- Пятница
+    { name = "Русский", start = "08:30", finish = "09:10", room = "каб. 38", icon = "✍️" },
+    { name = "История", start = "09:30", finish = "10:10", room = "каб. 35", icon = "🏛️" },
+    { name = "Геометрия", start = "10:30", finish = "11:10", room = "каб. 22", icon = "📏" },
+    { name = "Физика", start = "11:30", finish = "12:10", room = "каб. 28", icon = "⚛️" },
+    { name = "Химия", start = "12:30", finish = "13:10", room = "каб. 29", icon = "🧪" },
+    { name = "География", start = "13:30", finish = "14:10", room = "каб. 20", icon = "🌍" }
+  }
+}
+
+-- ==========================================
+-- ЛОГИКА РАСЧЁТА УРОКОВ
+-- ==========================================
+local function toMinutes(t)
+  local h, m = t:match("(%d+):(%d+)")
+  return tonumber(h) * 60 + tonumber(m)
+end
+
+local function getScheduleData()
+  local now = os.date("*t")
+  local wday = now.wday
+  local curMins = now.hour * 60 + now.min
+
+  local targetDay = wday
+  local dayLabel = "Сегодня"
+  local mainLesson = nil
+  local nextList = {}
+  local isNow = false
+  local currentIdx = 1
+
+  if SCHEDULE[wday] then
+    local lessons = SCHEDULE[wday]
+    for i, lesson in ipairs(lessons) do
+      local sM = toMinutes(lesson.start)
+      local eM = toMinutes(lesson.finish)
+      if curMins >= sM and curMins <= eM then
+        isNow = true
+        mainLesson = lesson
+        currentIdx = i
+        for j = i + 1, #lessons do table.insert(nextList, lessons[j]) end
+        break
+      elseif curMins < sM then
+        isNow = false
+        mainLesson = lesson
+        currentIdx = i
+        for j = i + 1, #lessons do table.insert(nextList, lessons[j]) end
+        break
+      end
+    end
+  end
+
+  if not mainLesson then
+    if wday >= 2 and wday <= 5 then
+      targetDay = wday + 1
+      dayLabel = "Завтра"
+    else
+      targetDay = 2
+      dayLabel = "Понедельник"
+    end
+    local lessons = SCHEDULE[targetDay]
+    mainLesson = lessons[1]
+    currentIdx = 1
+    for j = 2, #lessons do table.insert(nextList, lessons[j]) end
+  end
+
+  return {
+    header = isNow and "ТЕКУЩИЙ УРОК" or "СЛЕДУЮЩИЙ УРОК",
+    main = mainLesson,
+    nextList = nextList,
+    dayLabel = dayLabel,
+    total = #SCHEDULE[targetDay],
+    idx = currentIdx
+  }
+end
+
+-- ==========================================
+-- ОТРИСОВКА ИНТЕРФЕЙСА
+-- ==========================================
+local function makeRoundBg(colorHex, radiusDp)
+  local gd = GradientDrawable()
+  gd.setColor(Color.parseColor(colorHex))
+  gd.setCornerRadius(radiusDp * 3)
+  return gd
+end
+
+local data = getScheduleData()
+
+activity.setTheme(android.R.style.Theme_Material_NoActionBar)
+local root = LinearLayout(activity)
+root.setOrientation(LinearLayout.VERTICAL)
+root.setGravity(Gravity.CENTER)
+root.setBackgroundColor(Color.parseColor("#12161D"))
+root.setPadding(40, 40, 40, 40)
+
+-- Основная карточка виджета
+local card = LinearLayout(activity)
+card.setOrientation(LinearLayout.HORIZONTAL)
+card.setBackgroundDrawable(makeRoundBg("#242E3D", 22))
+card.setPadding(45, 45, 45, 45)
+card.setLayoutParams(LinearLayout.LayoutParams(-1, -2))
+
+-- Левая колонка
+local leftCol = LinearLayout(activity)
+leftCol.setOrientation(LinearLayout.VERTICAL)
+local leftParams = LinearLayout.LayoutParams(0, -2, 1.15)
+leftCol.setLayoutParams(leftParams)
+
+local lblHeader = TextView(activity)
+lblHeader.setText(data.header)
+lblHeader.setTextColor(Color.parseColor("#9BA6B5"))
+lblHeader.setTextSize(11)
+leftCol.addView(lblHeader)
+
+local titleRow = LinearLayout(activity)
+titleRow.setOrientation(LinearLayout.HORIZONTAL)
+titleRow.setGravity(Gravity.CENTER_VERTICAL)
+titleRow.setPadding(0, 20, 0, 25)
+
+local iconBox = TextView(activity)
+iconBox.setText(data.main.icon)
+iconBox.setTextSize(20)
+iconBox.setGravity(Gravity.CENTER)
+iconBox.setBackgroundDrawable(makeRoundBg("#384457", 10))
+iconBox.setLayoutParams(LinearLayout.LayoutParams(105, 105))
+titleRow.addView(iconBox)
+
+local nameBox = LinearLayout(activity)
+nameBox.setOrientation(LinearLayout.VERTICAL)
+nameBox.setPadding(25, 0, 0, 0)
+
+local lblName = TextView(activity)
+lblName.setText(data.main.name)
+lblName.setTextColor(Color.WHITE)
+lblName.setTextSize(16)
+lblName.getPaint().setFakeBoldText(true)
+nameBox.addView(lblName)
+
+local lblRoom = TextView(activity)
+lblRoom.setText(data.main.room)
+lblRoom.setTextColor(Color.parseColor("#9BA6B5"))
+lblRoom.setTextSize(12)
+nameBox.addView(lblRoom)
+
+titleRow.addView(nameBox)
+leftCol.addView(titleRow)
+
+local lblTime = TextView(activity)
+lblTime.setText(data.main.start .. " – " .. data.main.finish)
+lblTime.setTextColor(Color.WHITE)
+lblTime.setTextSize(23)
+lblTime.getPaint().setFakeBoldText(true)
+leftCol.addView(lblTime)
+
+local lblDay = TextView(activity)
+lblDay.setText(data.dayLabel)
+lblDay.setTextColor(Color.parseColor("#B0BAC7"))
+lblDay.setTextSize(13)
+lblDay.setPadding(0, 4, 0, 20)
+leftCol.addView(lblDay)
+
+-- Индикатор точек
+local dotsStr = ""
+for i = 1, data.total do
+  dotsStr = dotsStr .. (i == data.idx and "● " or "○ ")
+end
+local lblDots = TextView(activity)
+lblDots.setText(dotsStr)
+lblDots.setTextColor(Color.parseColor("#D0D7E2"))
+lblDots.setTextSize(10)
+leftCol.addView(lblDots)
+
+card.addView(leftCol)
+
+-- Правая колонка (блок ДАЛЬШЕ)
+local rightCol = LinearLayout(activity)
+rightCol.setOrientation(LinearLayout.VERTICAL)
+rightCol.setBackgroundDrawable(makeRoundBg("#2E3A4C", 16))
+rightCol.setPadding(30, 28, 30, 28)
+local rightParams = LinearLayout.LayoutParams(0, -1, 1)
+rightCol.setLayoutParams(rightParams)
+
+local lblNext = TextView(activity)
+lblNext.setText("ДАЛЬШЕ")
+lblNext.setTextColor(Color.parseColor("#9BA6B5"))
+lblNext.setTextSize(10)
+lblNext.setPadding(0, 0, 0, 12)
+rightCol.addView(lblNext)
+
+if #data.nextList == 0 then
+  local lblEmpty = TextView(activity)
+  lblEmpty.setText("Больше уроков нет 🎉")
+  lblEmpty.setTextColor(Color.WHITE)
+  lblEmpty.setTextSize(12)
+  rightCol.addView(lblEmpty)
+else
+  local limit = math.min(3, #data.nextList)
+  for i = 1, limit do
+    local item = data.nextList[i]
+    local itemTitle = TextView(activity)
+    itemTitle.setText(item.icon .. " " .. item.name)
+    itemTitle.setTextColor(Color.WHITE)
+    itemTitle.setTextSize(12)
+    itemTitle.getPaint().setFakeBoldText(true)
+    rightCol.addView(itemTitle)
+
+    local itemSub = TextView(activity)
+    itemSub.setText(item.start .. " · " .. item.room)
+    itemSub.setTextColor(Color.parseColor("#9BA6B5"))
+    itemSub.setTextSize(10)
+    itemSub.setPadding(0, 0, 0, 14)
+    rightCol.addView(itemSub)
+  end
+end
+
+card.addView(rightCol)
+root.addView(card)
+activity.setContentView(root)
+import "android.content.Intent"
+
+local function sendToKwgt(varName, varValue)
+  local intent = Intent("org.kustom.action.SEND_VAR")
+  intent.putExtra("org.kustom.action.EXT_NAME", "lua_schedule")
+  intent.putExtra("org.kustom.action.VAR_NAME", varName)
+  intent.putExtra("org.kustom.action.VAR_VALUE", tostring(varValue))
+  activity.sendBroadcast(intent)
+end
+
+sendToKwgt("header", data.header)
+sendToKwgt("name", data.main.name)
+sendToKwgt("room", data.main.room)
+sendToKwgt("time", data.main.start .. " – " .. data.main.finish)
+sendToKwgt("day", data.dayLabel)
