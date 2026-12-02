@@ -1,0 +1,7 @@
+[s=12][c=#9BA6B5]$wg("file:///sdcard/schedule.txt", raw, 1)$[/c][/s]
+
+[b][s=20][c=#FFFFFF]$wg("file:///sdcard/schedule.txt", raw, 2)$[/c][/s][/b]
+[s=13][c=#9BA6B5]$wg("file:///sdcard/schedule.txt", raw, 3)$[/c][/s]
+
+[b][s=28][c=#FFFFFF]$wg("file:///sdcard/schedule.txt", raw, 4)$[/c][/s][/b]
+[s=14][c=#B0BAC7]$wg("file:///sdcard/schedule.txt", raw, 5)$[/c][/s]
